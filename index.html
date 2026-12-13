@@ -32,6 +32,7 @@ html[dir=rtl] .de{text-align:right}
 .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .item{display:flex;width:100%;align-items:center;gap:12px;text-align:start;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer}
 .item b{display:block}.item .n{flex:none;width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--accent);display:grid;place-items:center;font-weight:700}
+.item.lock{opacity:.5}
 .item.done .n{background:var(--ok-soft);color:var(--ok)}
 .bar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--accent)}
 .opt{display:block;width:100%;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:600;border-radius:14px;padding:14px;margin-top:10px;cursor:pointer;unicode-bidi:plaintext}
@@ -1368,7 +1369,7 @@ window.MUPD={check:check};
 (function(){
 const EN=document.documentElement.lang==='en',t=(ar,en)=>EN?en:ar,$=s=>document.querySelector(s),A=window.Android;
 const KEY='deutsch.v1';
-const def={done:{},best:{},wrong:{},days:[],settings:{theme:'auto',rate:'0.9',remind:false,hour:'20'}};
+const def={done:{},best:{},wrong:{},days:[],settings:{open:false,theme:'auto',rate:'0.9',remind:false,hour:'20'}};
 let S=load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');return Object.assign({},def,s,{settings:Object.assign({},def.settings,s.settings)})}catch(e){return JSON.parse(JSON.stringify(def))}}
 let bt;function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}clearTimeout(bt);bt=setTimeout(()=>{try{A&&A.storeBackup(JSON.stringify(S))}catch(e){}plan()},400)}
@@ -1380,12 +1381,15 @@ const MIC=svg('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7
 /* ---- content ---- */
 const LESSONS=[];
 window.LESSON_TEXT.trim().split('\n').forEach(line=>{const p=line.split('|');
- if(line[0]==='#'){LESSONS.push({id:'l'+LESSONS.length,level:p[0].slice(1),title:t(p[2],p[1]),words:[],sent:[],qs:[]});return}
+ if(line[0]==='#'){LESSONS.push({id:p[1],kind:'words',level:p[0].slice(1),title:t(p[2],p[1]),words:[],sent:[],qs:[]});return}
  const L=LESSONS[LESSONS.length-1];
- if(p[0]==='N')L.note=t(p[2],p[1]);
- else if(p[0]==='W'||p[0]==='S')(p[0]==='W'?L.words:L.sent).push({de:p[1],m:t(p[3],p[2])});
+ if(p[0]==='K')L.kind=p[1];
+ else if(p[0]==='N')L.note=t(p[2],p[1]);
+ else if(p[0]==='W'||p[0]==='S')(p[0]==='W'?L.words:L.sent).push({de:p[1],m:t(p[3],p[2]),say:p[4]||p[1]});
  else if(p[0]==='Q')L.qs.push({q:p[1],a:p[2],o:[p[2],p[3],p[4]]});});
-const LEVELS=['A1','A2','B1','B2','C1'];
+const LEVELS=['0','A1','A2','B1','B2','C1'];
+const LN=v=>v==='0'?t('البداية','Start'):v;
+const locked=l=>{if(S.settings.open)return false;const i=LESSONS.indexOf(l);return i>0&&!S.done[LESSONS[i-1].id]&&!S.done[l.id]};
 const PHRASE={};LESSONS.forEach(l=>l.words.concat(l.sent).forEach(x=>PHRASE[x.de]=x));
 
 /* ---- sound ---- */
@@ -1401,22 +1405,22 @@ window.onSpeech=text=>{if(!heard)return;const want=heard;heard=null;
 function sayIt(x){if(A&&A.listen){heard=x;A.listen()}else toast(t('الميكروفون شغال في تطبيق الأندرويد بس','The microphone works in the Android app only'))}
 
 /* ---- screens ---- */
-let view='home',lesson=null,quiz=null,level='A1';
+let view='home',lesson=null,quiz=null,level='0';
 const TABS=[['home',t('النهارده','Today')],['lessons',t('الدروس','Lessons')],['review',t('المراجعة','Review')],['resources',t('المصادر','Sources')]];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function streak(){let n=0,d=new Date();const has=x=>S.days.includes(x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate());if(!has(d))d.setDate(d.getDate()-1);while(has(d)){n++;d.setDate(d.getDate()-1)}return n}
 function mark(){if(!S.days.includes(today()))S.days.push(today())}
 const unlockedNext=()=>LESSONS.find(l=>!S.done[l.id]);
 const lv=v=>LESSONS.filter(l=>l.level===v);
-const rowP=x=>'<div class="row"><button class="ib" data-say="'+esc(x.de)+'" aria-label="'+t('اسمع','Listen')+'">'+SPK+'</button><div class="grow"><span class="de" lang="de">'+esc(x.de)+'</span><span class="muted small">'+esc(x.m)+'</span></div><button class="ib" data-mic="'+esc(x.de)+'" aria-label="'+t('انطق','Speak')+'">'+MIC+'</button></div>';
+const rowP=x=>'<div class="row"><button class="ib" data-say="'+esc(x.say)+'" aria-label="'+t('اسمع','Listen')+'">'+SPK+'</button><div class="grow"><span class="de" lang="de">'+esc(x.de)+'</span><span class="muted small">'+esc(x.m)+'</span></div><button class="ib" data-mic="'+esc(x.say.split(', ').pop())+'" aria-label="'+t('انطق','Speak')+'">'+MIC+'</button></div>';
 
 function vHome(){const n=unlockedNext(),d=Object.keys(S.done).length;
  let h='<section class="card"><h3>'+t('تقدمك','Your progress')+'</h3><div>'+t('دروس خلصت: ','Lessons done: ')+d+' / '+LESSONS.length+'</div><div class="bar"><i style="width:'+Math.round(d/LESSONS.length*100)+'%"></i></div><div class="muted small">'+t('أيام متتالية: ','Day streak: ')+streak()+'</div></section>';
- h+=n?'<section class="card"><h3>'+t('درسك الجاي','Next lesson')+'</h3><div><bdi>'+n.level+'</bdi> · '+esc(n.title)+'</div><button class="btn" data-lesson="'+n.id+'">'+t('ابدأ','Start')+'</button></section>':'<section class="card">'+t('خلصت كل الدروس. برافو!','You finished every lesson.')+'</section>';
- h+='<section class="card"><h3>'+t('امتحانات المستويات','Level exams')+'</h3>'+LEVELS.map(v=>{const b=S.best['exam'+v];return '<div class="row"><div class="grow"><b><bdi>'+v+'</bdi></b><div class="muted small">'+(b==null?t('لسه ما امتحنتش','Not taken yet'):t('أحسن نتيجة: ','Best: ')+b+'%')+'</div></div><button class="btn ghost" style="width:auto;margin:0" data-exam="'+v+'">'+t('امتحن','Test')+'</button></div>'}).join('')+'<div class="muted small">'+t('النجاح من 70%. ده امتحان للتمرين مش شهادة رسمية.','Pass mark 70%. This is a practice test, not an official certificate.')+'</div></section>';
+ h+=n?'<section class="card"><h3>'+t('درسك الجاي','Next lesson')+'</h3><div><bdi>'+LN(n.level)+'</bdi> · '+esc(n.title)+'</div><button class="btn" data-lesson="'+n.id+'">'+t('ابدأ','Start')+'</button></section>':'<section class="card">'+t('خلصت كل الدروس. برافو!','You finished every lesson.')+'</section>';
+ h+='<section class="card"><h3>'+t('امتحانات المستويات','Level exams')+'</h3>'+LEVELS.map(v=>{const b=S.best['exam'+v];return '<div class="row"><div class="grow"><b><bdi>'+LN(v)+'</bdi></b><div class="muted small">'+(b==null?t('لسه ما امتحنتش','Not taken yet'):t('أحسن نتيجة: ','Best: ')+b+'%')+'</div></div><button class="btn ghost" style="width:auto;margin:0" data-exam="'+v+'">'+t('امتحن','Test')+'</button></div>'}).join('')+'<div class="muted small">'+t('النجاح من 70%. ده امتحان للتمرين مش شهادة رسمية.','Pass mark 70%. This is a practice test, not an official certificate.')+'</div></section>';
  return h}
-function vLessons(){return '<div class="seg">'+LEVELS.map(v=>'<button data-level="'+v+'" class="'+(v===level?'on':'')+'">'+v+'</button>').join('')+'</div>'+lv(level).map((l,i)=>'<button class="item'+(S.done[l.id]?' done':'')+'" data-lesson="'+l.id+'"><span class="n">'+(i+1)+'</span><span><b>'+esc(l.title)+'</b><span class="muted small">'+(S.best[l.id]==null?l.words.length+t(' كلمة',' words'):t('أحسن نتيجة: ','Best: ')+S.best[l.id]+'%')+'</span></span></button>').join('')}
-function vLesson(){const l=lesson;return '<section class="card"><h3>'+esc(l.title)+'</h3><p>'+esc(l.note)+'</p><button class="btn ghost" data-all="1">'+t('شغّل الدرس كله صوت','Play the whole lesson')+'</button></section><section class="card"><h3>'+t('الكلمات','Words')+'</h3>'+l.words.map(rowP).join('')+'</section><section class="card"><h3>'+t('الجمل','Sentences')+'</h3>'+l.sent.map(rowP).join('')+'</section><button class="btn" data-test="1">'+t('اختبر نفسك','Take the test')+'</button>'}
+function vLessons(){return '<div class="seg">'+LEVELS.map(v=>'<button data-level="'+v+'" class="'+(v===level?'on':'')+'">'+LN(v)+'</button>').join('')+'</div>'+lv(level).map((l,i)=>'<button class="item'+(S.done[l.id]?' done':'')+(locked(l)?' lock':'')+'" data-lesson="'+l.id+'"><span class="n">'+(i+1)+'</span><span><b>'+esc(l.title)+'</b><span class="muted small">'+(locked(l)?t('مقفول: عدّي اختبار اللي قبله','Locked: pass the previous test'):S.best[l.id]==null?t('جديد','New'):t('أحسن نتيجة: ','Best: ')+S.best[l.id]+'%')+'</span></span></button>').join('')}
+function vLesson(){const l=lesson;return '<section class="card"><h3>'+esc(l.title)+'</h3><p>'+esc(l.note)+'</p><button class="btn ghost" data-all="1">'+t('شغّل الدرس كله صوت','Play the whole lesson')+'</button></section>'+(l.words.length?'<section class="card"><h3>'+({letters:t('الحروف','Letters'),sounds:t('التركيبات','Combinations')}[l.kind]||t('الكلمات','Words'))+'</h3>'+l.words.map(rowP).join('')+'</section>':'')+(l.sent.length?'<section class="card"><h3>'+t('الجمل','Sentences')+'</h3>'+l.sent.map(rowP).join('')+'</section>':'')+'<button class="btn" data-test="1">'+t('اختبر نفسك','Take the test')+'</button>'}
 function vReview(){const w=Object.keys(S.wrong).filter(k=>PHRASE[k]);
  return w.length?'<section class="card"><h3>'+t('غلطاتك: ','Your mistakes: ')+w.length+'</h3><p class="muted">'+t('الكلمة بتخرج من هنا لما تجاوبها صح مرتين.','A word leaves this list after two right answers.')+'</p><button class="btn" data-review="1">'+t('راجعها بامتحان','Quiz me on them')+'</button>'+w.map(k=>rowP(PHRASE[k])).join('')+'</section>':'<div class="empty card">'+t('مفيش غلطات للمراجعة.','Nothing to review.')+'</div>'}
 const RES=[['https://www.goethe.de/en/spr/ueb.html','Goethe-Institut','تمارين مجانية لكل المستويات','Free practice for all levels'],
@@ -1427,6 +1431,7 @@ const RES=[['https://www.goethe.de/en/spr/ueb.html','Goethe-Institut','تمار�
 function vResources(){return RES.map(r=>'<a class="item res" href="'+r[0]+'"><span><b>'+r[1]+'</b><span class="muted small">'+t(r[2],r[3])+'</span></span></a>').join('')+'<section class="card"><h3>C2</h3><p>'+t('مستوى C2 مالوش دروس جوه التطبيق: كمّل بالمصادر دي وبالقراءة والاستماع لمحتوى ألماني أصلي.','There are no C2 lessons in the app: continue with these sources and original German content.')+'</p></section><section class="card muted small">'+t('دروس التطبيق مكتوبة بالذكاء الاصطناعي (Claude) وما راجعهاش مدرس. لو شكيت في حاجة راجع القاموس.','The in-app lessons were written by AI (Claude) and not reviewed by a teacher. Check a dictionary if in doubt.')+'</section>'}
 function vSetup(){const s=S.settings;const seg=(k,v,o)=>'<div class="seg">'+o.map(x=>'<button data-set="'+k+'" data-v="'+x[0]+'" class="'+(x[0]===v?'on':'')+'">'+x[1]+'</button>').join('')+'</div>';
  let h='<section class="card"><h3>'+t('المظهر','Appearance')+'</h3>'+seg('lang',EN?'en':'ar',[['ar','العربية'],['en','English']])+'<div data-theme-row>'+seg('theme',s.theme,[['auto',t('زي الموبايل','Device')],['light',t('فاتح','Light')],['dark',t('غامق','Dark')]])+'</div></section>';
+ h+='<section class="card"><h3>'+t('ترتيب الدروس','Lesson order')+'</h3>'+seg('open',s.open?'1':'0',[['0',t('بالترتيب','Step by step')],['1',t('افتح الكل','Open all')]])+'</section>';
  h+='<section class="card"><h3>'+t('سرعة الصوت','Voice speed')+'</h3>'+seg('rate',s.rate,[['0.6',t('بطيء','Slow')],['0.9',t('عادي','Normal')],['1.1',t('سريع','Fast')]])+'</section>';
  h+='<section class="card"><h3>'+t('تذكير المذاكرة','Study reminder')+'</h3>'+seg('remind',s.remind?'1':'0',[['1',t('شغال','On')],['0',t('مقفول','Off')]])+seg('hour',s.hour,[['8','8:00'],['14','14:00'],['18','18:00'],['20','20:00'],['22','22:00']])+'</section>';
  h+='<section class="card"><h3>'+t('نسخة Google Drive','Google Drive backup')+'</h3><div class="muted small" id="drv">'+driveText()+'</div><button class="btn ghost" data-drive="'+(drive.on?'BackupNow':'Connect')+'">'+(drive.on?t('خد نسخة دلوقتي','Back up now'):t('وصّل Google Drive','Connect Google Drive'))+'</button>'+(drive.on?'<button class="btn ghost" data-drive="Restore">'+t('استرجاع','Restore')+'</button><button class="btn ghost" data-drive="Disconnect">'+t('فصل','Disconnect')+'</button>':'')+'</section>';
@@ -1436,14 +1441,18 @@ function vSetup(){const s=S.settings;const seg=(k,v,o)=>'<div class="seg">'+o.ma
 
 /* ---- quiz ---- */
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const pool=()=>LESSONS.flatMap(l=>l.words);
+const pool=()=>LESSONS.flatMap(l=>l.words.concat(l.sent));
+const homeOf=x=>LESSONS.find(l=>l.words.includes(x)||l.sent.includes(x));
 function others(x,f,from){return shuffle([...new Set(from.map(y=>y[f]).filter(v=>v!==x[f]))]).slice(0,2)}
-function makeQ(x,type){const all=pool();
- if(type==='listen')return{type,k:x.de,say:x.de,q:t('اسمع واختار المعنى','Listen and pick the meaning'),a:x.m,o:shuffle([x.m,...others(x,'m',all)])};
- if(type==='pick')return{type,k:x.de,q:t('قولها بالألماني: ','In German: ')+x.m,a:x.de,o:shuffle([x.de,...others(x,'de',all)])};
- return{type:'write',k:x.de,say:x.de,q:t('اسمع واكتب اللي سمعته','Listen and type what you hear'),a:x.de}}
-function start(id,title,words,qs,n){const types=['listen','pick','write'];
- let list=shuffle(words).map((w,i)=>makeQ(w,types[i%3])).concat(qs.map(q=>({type:'gram',q:q.q,a:q.a,o:shuffle(q.o)})));
+function makeQ(x,n){const l=homeOf(x),near=l.words.concat(l.sent),from=near.length>2?near:pool(),sound=l.kind==='letters'||l.kind==='sounds';
+ const types=sound?['hear','hear','name']:l.kind==='words'&&l.level==='0'?['listen','pick','listen']:['listen','pick','write'];
+ let type=types[n%3];if(type==='write'&&x.de.length>30)type='listen';
+ if(type==='hear')return{type,k:x.de,say:x.say,q:l.kind==='letters'?t('اسمع واختار الحرف','Listen and pick the letter'):t('اسمع واختار التركيبة','Listen and pick the combination'),a:x.de,o:shuffle([x.de,...others(x,'de',from)])};
+ if(type==='name')return{type,k:x.de,q:t('إيه نطق ','How do you read ')+'⁨'+x.de+'⁩'+t('؟','?'),a:x.m,o:shuffle([x.m,...others(x,'m',from)]),after:x.say};
+ if(type==='listen')return{type,k:x.de,say:x.say,q:t('اسمع واختار المعنى','Listen and pick the meaning'),a:x.m,o:shuffle([x.m,...others(x,'m',from)])};
+ if(type==='pick')return{type,k:x.de,q:t('قولها بالألماني: ','In German: ')+x.m,a:x.de,o:shuffle([x.de,...others(x,'de',from)]),after:x.say};
+ return{type:'write',k:x.de,say:x.say,q:t('اسمع واكتب اللي سمعته','Listen and type what you hear'),a:x.de}}
+function start(id,title,words,qs,n){let list=shuffle(words).map(makeQ).concat(qs.map(q=>({type:'gram',q:q.q,a:q.a,o:shuffle(q.o)})));
  list=shuffle(list).slice(0,n);quiz={id,title,list,i:0,right:0,answered:false};view='quiz';render(true)}
 function vQuiz(){const z=quiz;if(z.i>=z.list.length){const p=Math.round(z.right/z.list.length*100);return '<section class="card" style="text-align:center"><h3>'+t('النتيجة','Result')+'</h3><div style="font-size:44px;font-weight:800">'+p+'%</div><p>'+z.right+' / '+z.list.length+' · '+(p>=70?t('ناجح','Passed'):t('محتاج مراجعة، حاول تاني','Review and try again'))+'</p><button class="btn" data-quit="1">'+t('تمام','Done')+'</button></section>'}
  const q=z.list[z.i];let h='<div class="bar"><i style="width:'+(z.i/z.list.length*100)+'%"></i></div><section class="card"><div class="muted small"><bdi dir="ltr">'+(z.i+1)+' / '+z.list.length+'</bdi></div><h3 dir="auto">'+esc(q.q)+'</h3>';
@@ -1454,7 +1463,7 @@ function vQuiz(){const z=quiz;if(z.i>=z.list.length){const p=Math.round(z.right/
 function answer(ok){const z=quiz,q=z.list[z.i];z.answered=true;if(ok)z.right++;
  if(q.k){if(!ok)S.wrong[q.k]=2;else if(S.wrong[q.k]&&!--S.wrong[q.k])delete S.wrong[q.k]}
  try{window.MKN&&MKN.haptic(ok?'confirm':'reject')}catch(e){}
- if(q.type==='gram')speak(q.q.includes('___')&&!q.q.includes('→')?q.q.replace(/\(.*?\)/,'').replace('___',q.a).replace(/[→=].*$/,''):q.a);else if(q.type==='pick')speak(q.a);
+ if(q.type==='gram')speak(q.q.includes('___')&&!q.q.includes('→')?q.q.replace(/\(.*?\)/,'').replace('___',q.a).replace(/[→=].*$/,''):q.a);else if(q.after)speak(q.after);
  $('#after').innerHTML='<p><b>'+(ok?t('صح','Correct'):t('غلط. الإجابة: ','Wrong. Answer: ')+'<bdi>'+esc(q.a)+'</bdi>')+'</b></p><button class="btn" data-next="1">'+t('التالي','Next')+'</button>'}
 function finish(){const z=quiz,p=Math.round(z.right/z.list.length*100);
  if(z.id!=='review'){S.best[z.id]=Math.max(p,S.best[z.id]||0);if(p>=70&&!z.id.startsWith('exam'))S.done[z.id]=1}mark();save()}
@@ -1467,7 +1476,7 @@ function render(anim){const sub=['lesson','quiz','setup'].includes(view);
  if(anim)scrollTo(0,0)}
 function go(v){stopAll();view=v;render(true)}
 let playing=0;function stopAll(){playing++;try{A&&A.stopSpeak?A.stopSpeak():speechSynthesis.cancel()}catch(e){}}
-function playAll(){const run=++playing,list=lesson.words.concat(lesson.sent);let i=0;(function next(){if(run!==playing||i>=list.length)return;const x=list[i++];speak(x.de);setTimeout(next,1600+x.de.length*110)})()}
+function playAll(){const run=++playing,list=lesson.words.concat(lesson.sent);let i=0;(function next(){if(run!==playing||i>=list.length)return;const x=list[i++];speak(x.say);setTimeout(next,1600+x.say.length*110)})()}
 let toastT;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),3200)}
 function back(){if(view==='quiz'){go(lesson&&quiz.id===lesson.id?'lesson':'home');return true}if(view==='lesson'){go('lessons');return true}if(view==='setup'){go('home');return true}if(view!=='home'){go('home');return true}return false}
 
@@ -1485,18 +1494,18 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(d.tab){go(d.tab);return}
  if(d.say!=null){stopAll();speak(d.say)}else if(d.slow!=null)speak(d.slow,true);
  else if(d.mic!=null){stopAll();sayIt(d.mic)}
- else if(d.lesson){lesson=LESSONS.find(l=>l.id===d.lesson);level=lesson.level;go('lesson')}
+ else if(d.lesson){const x=LESSONS.find(l=>l.id===d.lesson);if(locked(x)){toast(t('عدّي اختبار الدرس اللي قبله الأول (70%)','Pass the previous test first (70%)'));return}lesson=x;level=lesson.level;go('lesson')}
  else if(d.level){level=d.level;render()}
  else if(d.all)playAll();
- else if(d.test){stopAll();start(lesson.id,lesson.title,lesson.words,lesson.qs,10)}
- else if(d.exam){const ls=lv(d.exam);lesson=null;start('exam'+d.exam,d.exam,ls.flatMap(l=>l.words),ls.flatMap(l=>l.qs),20)}
+ else if(d.test){stopAll();start(lesson.id,lesson.title,lesson.words.concat(lesson.sent),lesson.qs,10)}
+ else if(d.exam){const ls=lv(d.exam);lesson=null;start('exam'+d.exam,d.exam,ls.flatMap(l=>l.words.concat(l.sent)),ls.flatMap(l=>l.qs),20)}
  else if(d.review){lesson=null;start('review','review',Object.keys(S.wrong).filter(k=>PHRASE[k]).map(k=>PHRASE[k]),[],12)}
  else if(d.opt!=null){if(quiz.answered)return;const q=quiz.list[quiz.i];document.querySelectorAll('.opt').forEach(o=>{if(o.dataset.opt===q.a)o.classList.add('good')});if(d.opt!==q.a)b.classList.add('bad');answer(d.opt===q.a)}
  else if(d.check){if(quiz.answered)return;const v=$('#ans').value;if(!v.trim())return;b.disabled=true;answer(norm(v)===norm(quiz.list[quiz.i].a))}
  else if(d.next){quiz.i++;quiz.answered=false;if(quiz.i===quiz.list.length)finish();else save();render(true)}
  else if(d.quit)back();
  else if(d.set){const k=d.set,v=d.v;if(k==='lang'){try{localStorage.setItem('deutsch-lang',v)}catch(e){}try{A&&A.setLang(v)}catch(e){}location.reload();return}
-   S.settings[k]=k==='remind'?v==='1':v;save();if(k==='theme')theme();if(k==='rate')speak('Guten Tag');if(k==='remind'&&v==='1')try{A&&A.askNotifications()}catch(e){}render()}
+   S.settings[k]=k==='remind'||k==='open'?v==='1':v;save();if(k==='theme')theme();if(k==='rate')speak('Guten Tag');if(k==='remind'&&v==='1')try{A&&A.askNotifications()}catch(e){}render()}
  else if(d.drive){if(A&&A['drive'+d.drive])A['drive'+d.drive]();else toast(t('متاح في تطبيق الأندرويد','Available in the Android app'))}
  else if(d.backup){const txt=JSON.stringify(S);if(A)toast(A.saveFile('deutsch-backup.json',txt)?t('اتحفظ في Downloads','Saved to Downloads'):t('الحفظ فشل','Save failed'))}
  else if(d.import){const f=$('#file');f.onchange=()=>{const r=new FileReader();r.onload=()=>restore(r.result);if(f.files[0])r.readAsText(f.files[0])};f.click()}
